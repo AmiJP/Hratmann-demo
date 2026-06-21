@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Hartmann Windows &amp; Doors — AI Window &amp; Door Visualizer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap');
+  :root{
+    --navy:#16263f;        /* headings / dark */
+    --navy-2:#1f3a5f;
+    --ink:#2b3647;         /* body text */
+    --muted:#6b7a90;
+    --line:#e2e8f0;
+    --bg:#f4f7fb;
+    --card:#ffffff;
+    --accent:#2ea3f2;      /* brand blue */
+    --accent-d:#1b87d4;
+    --gold:#c8a24b;
+    --ok:#1aa179;
+    --radius:14px;
+    --shadow:0 8px 28px rgba(22,38,63,.10);
+    --shadow-sm:0 2px 8px rgba(22,38,63,.06);
+    font-family:'Open Sans',-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);min-height:100vh}
+  img{max-width:100%}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+
+  /* header */
+  header{background:var(--navy);color:#fff;position:sticky;top:0;z-index:30;box-shadow:var(--shadow)}
+  header .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+  .brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:18px;letter-spacing:.2px}
+  .brand .mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--accent),#5ec1ff);display:grid;place-items:center;color:var(--navy);font-weight:900}
+  header nav{display:flex;gap:26px;font-size:14px;color:#c7d4e6}
+  header nav a{color:#c7d4e6;text-decoration:none}
+  header .cta{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:9px 16px;font-weight:700;font-size:14px;cursor:pointer}
+  @media(max-width:720px){header nav{display:none}}
+
+  /* progress bar */
+  .flowbar{background:#fff;border-bottom:1px solid var(--line)}
+  .flowbar .wrap{display:flex;gap:6px;padding:12px 20px;flex-wrap:wrap}
+  .fstep{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--muted);font-weight:600;padding:6px 12px;border-radius:999px;flex:1;min-width:150px;cursor:pointer;user-select:none}
+  .fstep.disabled{cursor:not-allowed;opacity:.55}
+  .fstep .n{width:22px;height:22px;border-radius:50%;background:#eef2f7;display:grid;place-items:center;font-size:12px;font-weight:800;color:var(--muted);flex:none}
+  .fstep.active{color:var(--navy);background:#eaf4fd}
+  .fstep.active .n{background:var(--accent);color:#fff}
+  .fstep.done .n{background:var(--ok);color:#fff}
+
+  main{padding:28px 0 60px}
+  .view{display:none;animation:fade .35s ease}
+  .view.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+  h1{font-size:30px;color:var(--navy);margin:0 0 6px;font-weight:800;letter-spacing:-.3px}
+  h2{font-size:20px;color:var(--navy);margin:0 0 4px;font-weight:700}
+  .lede{color:var(--muted);font-size:15px;margin:0 0 22px;max-width:640px}
+
+  /* buttons */
+  .btn{appearance:none;border:none;cursor:pointer;font-weight:700;font-size:14px;border-radius:10px;padding:12px 20px;font-family:inherit;transition:.15s}
+  .btn.primary{background:var(--accent);color:#fff}
+  .btn.primary:hover{background:var(--accent-d)}
+  .btn.primary:disabled{background:#bcd6ec;cursor:not-allowed}
+  .btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--line)}
+  .btn.ghost:hover{border-color:var(--accent);color:var(--accent)}
+  .btn.lg{padding:14px 26px;font-size:15px}
+
+  /* ===== START VIEW ===== */
+  .start{display:grid;gap:26px}
+  @media(min-width:880px){.start{grid-template-columns:1fr 1fr}}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-sm);padding:22px}
+  .drop{border:2px dashed #c7d4e6;border-radius:var(--radius);padding:42px 20px;text-align:center;cursor:pointer;transition:.15s;background:#fbfdff}
+  .drop:hover{border-color:var(--accent);background:#f3f9ff}
+  .drop.dragover{border-color:var(--accent);background:#eaf4fd}
+  .drop .ic{font-size:42px}
+  .drop b{color:var(--navy)}
+  .samples{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .samples .home{border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;background:#fff;transition:.15s;box-shadow:var(--shadow-sm)}
+  .samples .home:hover{transform:translateY(-3px);border-color:var(--accent)}
+  .samples .home.sel{outline:2px solid var(--accent)}
+  .samples .home .pic{aspect-ratio:4/3;background:#dde7f1;overflow:hidden}
+  .samples .home .pic svg{width:100%;height:100%;display:block}
+  .samples .home .cap{padding:10px 12px;font-size:13px;font-weight:700;color:var(--navy)}
+  .samples .home .cap span{display:block;font-weight:400;color:var(--muted);font-size:12px}
+
+  /* ===== WORKSPACE / RESULT ===== */
+  .work{display:grid;gap:20px}
+  @media(min-width:960px){.work{grid-template-columns:1.35fr .9fr;align-items:start}}
+  .stage{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;position:relative}
+  .stage .imgwrap{position:relative}
+  .stage svg{display:block;width:100%;height:auto}
+  .stage .bar{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid var(--line);background:#fbfdff;flex-wrap:wrap;gap:10px}
+  .badge{font-size:12px;font-weight:700;color:var(--ok);background:#e7f7f1;border:1px solid #bfe9da;padding:5px 10px;border-radius:999px}
+  .badge.scan{color:var(--accent);background:#eaf4fd;border-color:#bfdff7}
+
+  /* before/after switcher */
+  .bar.topbar{border-top:none;border-bottom:1px solid var(--line)}
+  .toggle{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:#fff}
+  .toggle button{background:transparent;border:none;padding:9px 22px;font-size:14px;font-weight:700;color:var(--muted);cursor:pointer;font-family:inherit}
+  .toggle button.on{background:var(--accent);color:#fff}
+
+  /* detection markers */
+  .marker{position:absolute;border:2px solid var(--accent);border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,0);pointer-events:none;opacity:0;transition:opacity .3s}
+  .marker.win{border-color:var(--ok)}
+  .marker.show{opacity:1}
+  .marker b{position:absolute;top:-20px;left:-2px;background:var(--accent);color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;white-space:nowrap}
+  .marker.win b{background:var(--ok)}
+
+  /* catalog panel */
+  .catalog{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;position:sticky;top:80px}
+  .tabs{display:flex;border-bottom:1px solid var(--line)}
+  .tabs button{flex:1;background:#f7fafd;border:none;padding:14px;font-family:inherit;font-weight:700;font-size:14px;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent}
+  .tabs button.on{background:#fff;color:var(--navy);border-bottom-color:var(--accent)}
+  .tabpane{padding:18px;display:none}
+  .tabpane.on{display:block}
+  .pane-h{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:2px 0 10px}
+  .cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .cat-item{border:1px solid var(--line);border-radius:11px;overflow:hidden;cursor:pointer;background:#fff;transition:.15s}
+  .cat-item:hover{border-color:var(--accent);transform:translateY(-2px)}
+  .cat-item.sel{outline:2px solid var(--accent);border-color:var(--accent)}
+  .cat-item .th{aspect-ratio:1/1;background:#eef3f8;display:grid;place-items:center}
+  .cat-item .th svg{width:78%;height:78%}
+  .cat-item .nm{padding:8px 10px;font-size:12px;font-weight:700;color:var(--navy)}
+  .swrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+  .sw{width:30px;height:30px;border-radius:50%;cursor:pointer;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
+  .sw.sel{box-shadow:0 0 0 2px var(--accent)}
+  select{width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;font-family:inherit;font-size:14px;color:var(--ink);background:#fff;margin-top:4px}
+  .fldlabel{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;display:block;margin:16px 0 0}
+  .catfoot{padding:16px 18px;border-top:1px solid var(--line);background:#fbfdff}
+  .selsum{font-size:13px;color:var(--muted);margin:0 0 12px}
+  .selsum b{color:var(--navy)}
+
+  /* loading */
+  .loader{max-width:560px;margin:30px auto;text-align:center}
+  .spin{width:64px;height:64px;border:5px solid #e3edf6;border-top-color:var(--accent);border-radius:50%;margin:10px auto 24px;animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .lsteps{text-align:left;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:10px 16px;box-shadow:var(--shadow-sm)}
+  .lstep{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line);font-size:14px;color:var(--muted)}
+  .lstep:last-child{border-bottom:none}
+  .lstep .dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-size:12px}
+  .lstep.run{color:var(--navy);font-weight:700}
+  .lstep.run .dot{border-color:var(--accent);border-top-color:transparent;animation:sp .8s linear infinite}
+  .lstep.ok{color:var(--navy)}
+  .lstep.ok .dot{background:var(--ok);border-color:var(--ok);color:#fff}
+  .progress{height:8px;background:#e7eef6;border-radius:999px;overflow:hidden;margin:24px 0 8px}
+  .progress > i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),#5ec1ff);transition:width .4s}
+
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .footnote{font-size:12px;color:var(--muted);margin-top:14px;line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand"><span class="mark">H</span> Hartmann Windows &amp; Doors</div>
+    <nav><a>Windows</a><a>Doors</a><a>Gallery</a><a>About</a></nav>
+    <button class="cta" onclick="reset()">Start Over</button>
+  </div>
+</header>
+
+<div class="flowbar"><div class="wrap" id="flow">
+  <div class="fstep active" data-i="0"><span class="n">1</span> Choose Home</div>
+  <div class="fstep" data-i="1"><span class="n">2</span> Select Products</div>
+  <div class="fstep" data-i="2"><span class="n">3</span> Generate</div>
+  <div class="fstep" data-i="3"><span class="n">4</span> Visualize</div>
+</div></div>
+
+<main class="wrap">
+
+  <!-- ===== VIEW 1: START ===== -->
+  <section class="view active" id="v0">
+    <h1>See new windows &amp; doors on your home</h1>
+    <p class="lede">Upload a photo of the property — or pick a sample home — then choose products from our catalog and let AI generate a realistic simulation.</p>
+    <div class="start">
+      <div class="panel">
+        <h2>Upload a photo</h2>
+        <p class="lede" style="margin:6px 0 16px">JPG or PNG, taken from the street or driveway.</p>
+        <div class="drop" id="drop" tabindex="0">
+          <div id="dropEmpty">
+            <div class="ic">🏠</div>
+            <p style="margin:10px 0 4px"><b>Drag &amp; Drop</b> your photo</p>
+            <p class="lede" style="margin:0">or <u>click to choose</u> an image</p>
+          </div>
+          <div id="dropPrev" style="display:none">
+            <img id="dropImg" style="max-height:230px;border-radius:10px"/>
+            <p class="lede" style="margin:10px 0 0"><b id="dropName"></b> — click to change</p>
+          </div>
+          <input type="file" id="file" accept="image/*" hidden/>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Or choose a sample home</h2>
+        <p class="lede" style="margin:6px 0 16px">Different house types to demo the experience.</p>
+        <div class="samples" id="samples"></div>
+      </div>
+    </div>
+    <div class="actions"><button class="btn primary lg" id="toProducts" disabled onclick="go(1)">Continue to products →</button></div>
+  </section>
+
+  <!-- ===== VIEW 2: SELECT PRODUCTS ===== -->
+  <section class="view" id="v1">
+    <h1>Select your products</h1>
+    <p class="lede">Pick a door and window style from the catalog. When you're ready, generate the AI simulation.</p>
+    <div class="work">
+      <div class="stage">
+        <div class="imgwrap" id="stageImg2"></div>
+        <div class="bar"><span class="badge scan">AI detected: 1 door · 3 windows</span><span style="font-size:13px;color:var(--muted)">Original photo</span></div>
+      </div>
+      <div class="catalog" id="catalog2"></div>
+    </div>
+  </section>
+
+  <!-- ===== VIEW 3: LOADING ===== -->
+  <section class="view" id="v2">
+    <div class="loader">
+      <div class="spin"></div>
+      <h1 style="text-align:center">Generating your simulation</h1>
+      <p class="lede" style="margin:0 auto 18px;text-align:center">Our AI is analyzing the photo and rendering your selected products.</p>
+      <div class="lsteps" id="lsteps">
+        <div class="lstep" data-s="0"><span class="dot"></span> Analyzing image &amp; lighting</div>
+        <div class="lstep" data-s="1"><span class="dot"></span> Detecting doors &amp; windows</div>
+        <div class="lstep" data-s="2"><span class="dot"></span> Matching catalog products</div>
+        <div class="lstep" data-s="3"><span class="dot"></span> Rendering photorealistic simulation</div>
+      </div>
+      <div class="progress"><i id="bar"></i></div>
+      <p class="footnote" id="pctxt">0%</p>
+    </div>
+  </section>
+
+  <!-- ===== VIEW 4: RESULT / LIVE ===== -->
+  <section class="view" id="v3">
+    <h1>Your home, reimagined</h1>
+    <p class="lede">Simulation ready. Keep swapping doors and windows from the catalog — changes apply live.</p>
+    <div class="work">
+      <div class="stage">
+        <div class="bar topbar">
+          <span class="toggle">
+            <button id="tB" onclick="setMode('before')">Before</button>
+            <button id="tA" class="on" onclick="setMode('after')">After</button>
+          </span>
+          <span class="badge">● Live editing on</span>
+        </div>
+        <div class="imgwrap" id="imgMain"></div>
+      </div>
+      <div class="catalog" id="catalog4"></div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" onclick="downloadImage()">⬇ Download comparison</button>
+      <button class="btn ghost">🧾 Request a quote</button>
+      <button class="btn ghost" onclick="reset()">↻ Try another home</button>
+    </div>
+    <p class="footnote">Demo note: renders are stylised illustrations generated in-browser so the catalog updates instantly. The production app produces photo-realistic edits on the homeowner's actual photo using the AI model. Palette inspired by hartmannwindowsanddoors.com (Open Sans + blue accent); not their exact brand colors.</p>
+  </section>
+
+</main>
+
+<script>
+/* ============ HOUSE RENDER ENGINE ============ */
+var BASES={
+  twostorey:{wall:'#eef1f4',brick:'#9c5a44',roof:'#3a4656',name:'Two-Storey'},
+  bungalow:{wall:'#e8ddc8',brick:'#b07c54',roof:'#55606e',name:'Bungalow'},
+  modern:{wall:'#41505f',brick:'#2f3a47',roof:'#222b35',name:'Modern Dark'},
+  colonial:{wall:'#d9c2a6',brick:'#8a4b39',roof:'#4a3b30',name:'Brick Colonial'}
+};
+
+function winShape(x,y,w,h,top,grill,color){
+  var s = top==='rect'
+    ? '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="2" fill="#cfe6f2" stroke="'+color+'" stroke-width="4"/>'
+    : '<path d="M'+x+' '+(y+h)+' V'+(y+h*0.42)+' a'+(w/2)+' '+(h*0.42)+' 0 0 1 '+w+' 0 V'+(y+h)+' Z" fill="#cfe6f2" stroke="'+color+'" stroke-width="4"/>';
+  if(grill){
+    s+='<line x1="'+(x+w/2)+'" y1="'+y+'" x2="'+(x+w/2)+'" y2="'+(y+h)+'" stroke="#fff" stroke-width="2"/>';
+    s+='<line x1="'+x+'" y1="'+(y+h*0.55)+'" x2="'+(x+w)+'" y2="'+(y+h*0.55)+'" stroke="#fff" stroke-width="2"/>';
+  }
+  return s;
+}
+function doorShape(style,config,color){
+  var dx=196,dy=250,dw=52,dh=120,o='';
+  // sidelite / double extras
+  if(config==='sidelite') o+='<rect x="'+(dx-24)+'" y="'+dy+'" width="18" height="'+dh+'" fill="#cfe6f2" stroke="'+color+'" stroke-width="3"/>';
+  var leaf;
+  if(config==='double'){ dx=184; dw=72; }
+  if(style==='modern'){
+    leaf='<rect x="'+dx+'" y="'+dy+'" width="'+dw+'" height="'+dh+'" fill="'+color+'"/>'
+      +'<line x1="'+(dx+8)+'" y1="'+(dy+30)+'" x2="'+(dx+dw-8)+'" y2="'+(dy+30)+'" stroke="rgba(0,0,0,.3)"/>'
+      +'<line x1="'+(dx+8)+'" y1="'+(dy+60)+'" x2="'+(dx+dw-8)+'" y2="'+(dy+60)+'" stroke="rgba(0,0,0,.3)"/>'
+      +'<line x1="'+(dx+8)+'" y1="'+(dy+90)+'" x2="'+(dx+dw-8)+'" y2="'+(dy+90)+'" stroke="rgba(0,0,0,.3)"/>';
+  } else if(style==='glass'){
+    leaf='<rect x="'+dx+'" y="'+dy+'" width="'+dw+'" height="'+dh+'" fill="'+color+'"/>'
+      +'<rect x="'+(dx+8)+'" y="'+(dy+8)+'" width="'+(dw-16)+'" height="'+(dh-30)+'" fill="#cfe6f2" opacity=".7"/>';
+  } else if(style==='craft'){
+    leaf='<rect x="'+dx+'" y="'+dy+'" width="'+dw+'" height="'+dh+'" fill="'+color+'"/>'
+      +'<rect x="'+(dx+8)+'" y="'+(dy+8)+'" width="'+(dw-16)+'" height="26" fill="#cfe6f2" opacity=".7"/>'
+      +'<rect x="'+(dx+8)+'" y="'+(dy+42)+'" width="'+(dw-16)+'" height="64" fill="none" stroke="rgba(0,0,0,.3)"/>';
+  } else { /* panel */
+    leaf='<rect x="'+dx+'" y="'+dy+'" width="'+dw+'" height="'+dh+'" fill="'+color+'"/>'
+      +'<rect x="'+(dx+8)+'" y="'+(dy+10)+'" width="'+(dw-16)+'" height="42" fill="none" stroke="rgba(0,0,0,.3)"/>'
+      +'<rect x="'+(dx+8)+'" y="'+(dy+62)+'" width="'+(dw-16)+'" height="48" fill="none" stroke="rgba(0,0,0,.3)"/>';
+  }
+  if(config==='double') leaf+='<line x1="'+(dx+dw/2)+'" y1="'+dy+'" x2="'+(dx+dw/2)+'" y2="'+(dy+dh)+'" stroke="rgba(0,0,0,.3)"/>';
+  o+=leaf+'<circle cx="'+(dx+dw-9)+'" cy="'+(dy+dh/2)+'" r="2.6" fill="#1c1c1c"/>';
+  return o;
+}
+function houseSVG(base,door,win){
+  var b=BASES[base];
+  return '<svg viewBox="0 0 440 400" preserveAspectRatio="xMidYMid meet">'
+    +'<rect width="440" height="400" fill="#cfe2f0"/>'
+    +'<rect width="440" height="250" fill="#bcd7ea"/>'
+    +'<polygon points="40,150 220,40 400,150" fill="'+b.roof+'"/>'
+    +'<rect x="70" y="120" width="300" height="130" fill="'+b.wall+'"/>'
+    +'<rect x="70" y="250" width="300" height="120" fill="'+b.brick+'"/>'
+    +'<g stroke="rgba(0,0,0,.12)" stroke-width="1"><line x1="70" y1="272" x2="370" y2="272"/><line x1="70" y1="294" x2="370" y2="294"/><line x1="70" y1="316" x2="370" y2="316"/><line x1="70" y1="338" x2="370" y2="338"/></g>'
+    +'<rect x="262" y="270" width="100" height="100" fill="#e6ebf0" stroke="#c2ccd6" stroke-width="2"/>'
+    +'<g stroke="#c2ccd6"><line x1="262" y1="296" x2="362" y2="296"/><line x1="262" y1="322" x2="362" y2="322"/><line x1="262" y1="348" x2="362" y2="348"/></g>'
+    +'<g>'+winShape(110,150,40,55,win.top,win.grill,win.color)+'</g>'
+    +'<g>'+winShape(180,150,70,60,win.top,win.grill,win.color)+'</g>'
+    +'<g>'+winShape(300,150,40,55,win.top,win.grill,win.color)+'</g>'
+    +doorShape(door.style,door.config,door.color)
+    +'<rect x="0" y="370" width="440" height="30" fill="#7c8a73"/>'
+    +'</svg>';
+}
+
+/* thumbnails for catalog */
+function doorThumb(style,config,color){
+  var inner;
+  if(style==='modern') inner='<rect x="26" y="6" width="38" height="98" fill="'+color+'"/><line x1="32" y1="32" x2="58" y2="32" stroke="rgba(0,0,0,.3)"/><line x1="32" y1="55" x2="58" y2="55" stroke="rgba(0,0,0,.3)"/><line x1="32" y1="78" x2="58" y2="78" stroke="rgba(0,0,0,.3)"/>';
+  else if(style==='glass') inner='<rect x="26" y="6" width="38" height="98" fill="'+color+'"/><rect x="32" y="12" width="26" height="74" fill="#cfe6f2" opacity=".7"/>';
+  else if(style==='craft') inner='<rect x="26" y="6" width="38" height="98" fill="'+color+'"/><rect x="32" y="12" width="26" height="22" fill="#cfe6f2" opacity=".7"/><rect x="32" y="40" width="26" height="56" fill="none" stroke="rgba(0,0,0,.3)"/>';
+  else inner='<rect x="26" y="6" width="38" height="98" fill="'+color+'"/><rect x="32" y="12" width="26" height="38" fill="none" stroke="rgba(0,0,0,.3)"/><rect x="32" y="56" width="26" height="42" fill="none" stroke="rgba(0,0,0,.3)"/>';
+  var side = config==='sidelite' ? '<rect x="8" y="6" width="14" height="98" fill="#cfe6f2" stroke="'+color+'" stroke-width="2"/>' : '';
+  return '<svg viewBox="0 0 90 110">'+side+inner+'<circle cx="58" cy="55" r="2.6" fill="#1c1c1c"/></svg>';
+}
+function winThumb(top,grill,color){
+  var s = top==='rect' ? '<rect x="12" y="8" width="66" height="94" fill="#cfe6f2" stroke="'+color+'" stroke-width="5"/>'
+    : '<path d="M12 102 V46 a33 33 0 0 1 66 0 V102 Z" fill="#cfe6f2" stroke="'+color+'" stroke-width="5"/>';
+  if(grill) s+='<line x1="45" y1="8" x2="45" y2="102" stroke="#fff" stroke-width="2"/><line x1="12" y1="58" x2="78" y2="58" stroke="#fff" stroke-width="2"/>';
+  return '<svg viewBox="0 0 90 110">'+s+'</svg>';
+}
+
+/* ============ STATE ============ */
+var S={
+  base:'twostorey',
+  uploaded:null,
+  door:{style:'modern',config:'sidelite',color:'#4a525c'},
+  win:{top:'rect',grill:false,color:'#eef1f4'},
+  tab:'doors'
+};
+// original (existing) look for "before"
+var ORIG_DOOR={style:'panel',config:'single',color:'#e9e9e9'};
+var ORIG_WIN={top:'arch',grill:true,color:'#ffffff'};
+
+var DOOR_STYLES=[['modern','Modern Flush'],['panel','Shaker Panel'],['craft','Craftsman'],['glass','Full Glass']];
+var DOOR_CONFIGS=[['single','Single 36"'],['sidelite','Single 42" + sidelite'],['double','Double door']];
+var DOOR_COLORS=[['#4a525c','Slate Grey'],['#1c1c1c','Black'],['#22324c','Navy'],['#6b4a2b','Walnut'],['#7a1f1f','Red'],['#eaeaea','White']];
+var WIN_STYLES=[['rect',false,'Rectangular'],['arch',false,'Arched'],['rect',true,'Rect + Grilles'],['arch',true,'Arched + Grilles']];
+var WIN_COLORS=[['#eef1f4','White'],['#4a525c','Grey'],['#1c1c1c','Black'],['#7c6a4d','Bronze']];
+
+/* ============ RENDER HELPERS ============ */
+function renderStage(elId, useSelections){
+  var d = useSelections ? S.door : ORIG_DOOR;
+  var w = useSelections ? S.win : ORIG_WIN;
+  document.getElementById(elId).innerHTML = houseSVG(S.base,d,w);
+}
+function renderResult(){
+  var after = S.mode!=='before';
+  var d = after ? S.door : ORIG_DOOR;
+  var w = after ? S.win  : ORIG_WIN;
+  document.getElementById('imgMain').innerHTML = houseSVG(S.base,d,w);
+}
+function setMode(m){
+  S.mode=m;
+  document.getElementById('tB').classList.toggle('on',m==='before');
+  document.getElementById('tA').classList.toggle('on',m==='after');
+  renderResult();
+}
+
+/* ============ CATALOG (shared markup, two instances) ============ */
+function catalogHTML(idx, withGenerate){
+  return ''
+  +'<div class="tabs">'
+    +'<button class="tab-doors '+(S.tab==='doors'?'on':'')+'" onclick="setTab(\'doors\')">🚪 Doors</button>'
+    +'<button class="tab-windows '+(S.tab==='windows'?'on':'')+'" onclick="setTab(\'windows\')">🪟 Windows</button>'
+  +'</div>'
+  +'<div class="tabpane doors-pane '+(S.tab==='doors'?'on':'')+'">'
+    +'<div class="pane-h">Door style</div><div class="cat-grid doorStyleGrid"></div>'
+    +'<label class="fldlabel">Configuration</label><select class="doorConfig"></select>'
+    +'<label class="fldlabel">Exterior colour</label><div class="swrow doorColorRow"></div>'
+  +'</div>'
+  +'<div class="tabpane windows-pane '+(S.tab==='windows'?'on':'')+'">'
+    +'<div class="pane-h">Window style</div><div class="cat-grid winStyleGrid"></div>'
+    +'<label class="fldlabel">Frame colour</label><div class="swrow winColorRow"></div>'
+  +'</div>'
+  +'<div class="catfoot">'
+    +'<p class="selsum selsum-'+idx+'"></p>'
+    +(withGenerate
+        ? '<button class="btn primary lg" style="width:100%" onclick="generate()">✨ Generate simulation</button>'
+        : '<div style="font-size:13px;color:var(--muted)">Changes apply <b style="color:var(--navy)">instantly</b> to the image above.</div>')
+  +'</div>';
+}
+
+function fillCatalog(root, idx){
+  // door styles
+  var dsg=root.querySelector('.doorStyleGrid'); dsg.innerHTML='';
+  DOOR_STYLES.forEach(function(st){
+    var el=document.createElement('div');
+    el.className='cat-item'+(S.door.style===st[0]?' sel':'');
+    el.innerHTML='<div class="th">'+doorThumb(st[0],S.door.config,S.door.color)+'</div><div class="nm">'+st[1]+'</div>';
+    el.onclick=function(){ S.door.style=st[0]; afterChange(); };
+    dsg.appendChild(el);
+  });
+  // door config
+  var dc=root.querySelector('.doorConfig'); dc.innerHTML='';
+  DOOR_CONFIGS.forEach(function(c){ var o=document.createElement('option'); o.value=c[0]; o.textContent=c[1]; if(S.door.config===c[0])o.selected=true; dc.appendChild(o); });
+  dc.onchange=function(){ S.door.config=dc.value; afterChange(); };
+  // door colors
+  var dcr=root.querySelector('.doorColorRow'); dcr.innerHTML='';
+  DOOR_COLORS.forEach(function(c){ var s=document.createElement('div'); s.className='sw'+(S.door.color===c[0]?' sel':''); s.style.background=c[0]; s.title=c[1]; s.onclick=function(){ S.door.color=c[0]; afterChange(); }; dcr.appendChild(s); });
+  // window styles
+  var wsg=root.querySelector('.winStyleGrid'); wsg.innerHTML='';
+  WIN_STYLES.forEach(function(st){
+    var on=(S.win.top===st[0]&&S.win.grill===st[1]);
+    var el=document.createElement('div');
+    el.className='cat-item'+(on?' sel':'');
+    el.innerHTML='<div class="th">'+winThumb(st[0],st[1],S.win.color)+'</div><div class="nm">'+st[2]+'</div>';
+    el.onclick=function(){ S.win.top=st[0]; S.win.grill=st[1]; afterChange(); };
+    wsg.appendChild(el);
+  });
+  // window colors
+  var wcr=root.querySelector('.winColorRow'); wcr.innerHTML='';
+  WIN_COLORS.forEach(function(c){ var s=document.createElement('div'); s.className='sw'+(S.win.color===c[0]?' sel':''); s.style.background=c[0]; s.title=c[1]; s.onclick=function(){ S.win.color=c[0]; afterChange(); }; wcr.appendChild(s); });
+  // summary
+  var dName=DOOR_STYLES.filter(function(x){return x[0]===S.door.style})[0][1];
+  var dCfg=DOOR_CONFIGS.filter(function(x){return x[0]===S.door.config})[0][1];
+  var dCol=DOOR_COLORS.filter(function(x){return x[0]===S.door.color})[0][1];
+  var wName=WIN_STYLES.filter(function(x){return x[0]===S.win.top&&x[1]===S.win.grill})[0][2];
+  var wCol=WIN_COLORS.filter(function(x){return x[0]===S.win.color})[0][1];
+  root.querySelector('.selsum-'+idx).innerHTML='<b>Door:</b> '+dName+', '+dCfg+', '+dCol+' &nbsp;·&nbsp; <b>Windows:</b> '+wName+', '+wCol;
+}
+
+function buildCatalogs(){
+  var c2=document.getElementById('catalog2'); c2.innerHTML=catalogHTML(2,true); fillCatalog(c2,2);
+  var c4=document.getElementById('catalog4'); c4.innerHTML=catalogHTML(4,false); fillCatalog(c4,4);
+}
+function setTab(t){ S.tab=t; buildCatalogs(); }
+
+/* called on any catalog change */
+function afterChange(){
+  buildCatalogs();
+  if(view===1) renderStage('stageImg2', false);   // pre-sim left stays original
+  if(view===3) renderResult();                    // live update "After" image
+}
+
+/* ============ VIEW NAV ============ */
+var view=0, homeChosen=false, simDone=false;
+function setFlow(){
+  document.querySelectorAll('#flow .fstep').forEach(function(s,k){
+    s.classList.toggle('active',k===view);
+    s.classList.toggle('done',k<view);
+    var locked = (k>=1 && !homeChosen) || (k===3 && !simDone);
+    s.classList.toggle('disabled',locked);
+  });
+}
+function showView(i){
+  view=i;
+  document.querySelectorAll('.view').forEach(function(v,k){ v.classList.toggle('active',k===i); });
+  setFlow(); window.scrollTo({top:0,behavior:'smooth'});
+}
+function go(i){
+  if(i===1){ renderStage('stageImg2', false); buildCatalogs(); placeMarkers(); }
+  showView(i);
+}
+/* clickable stepper */
+function navStep(k){
+  if(k===0){ showView(0); return; }
+  if(!homeChosen){ return; }                 // must choose a home first
+  if(k===1){ go(1); return; }
+  if(k===2){ generate(); return; }           // (re)run the simulation
+  if(k===3){ if(simDone){ showView(3); renderResult(); } else { generate(); } }
+}
+document.querySelectorAll('#flow .fstep').forEach(function(s){
+  s.addEventListener('click',function(){ navStep(+s.dataset.i); });
+});
+
+/* ============ START VIEW ============ */
+function buildSamples(){
+  var wrap=document.getElementById('samples'); wrap.innerHTML='';
+  Object.keys(BASES).forEach(function(k){
+    var el=document.createElement('div');
+    el.className='home'+(S.base===k?' sel':'');
+    el.innerHTML='<div class="pic">'+houseSVG(k,ORIG_DOOR,ORIG_WIN)+'</div><div class="cap">'+BASES[k].name+'<span>Sample home</span></div>';
+    el.onclick=function(){ S.base=k; S.uploaded=null; buildSamples(); enableContinue(); };
+    wrap.appendChild(el);
+  });
+}
+function enableContinue(){ homeChosen=true; document.getElementById('toProducts').disabled=false; setFlow(); }
+
+/* upload */
+var drop=document.getElementById('drop'), file=document.getElementById('file');
+function loadFile(f){
+  if(!f||!f.type.startsWith('image/')){ alert('Please choose an image (JPG or PNG).'); return; }
+  var r=new FileReader();
+  r.onload=function(e){
+    S.uploaded=e.target.result;
+    document.getElementById('dropImg').src=e.target.result;
+    document.getElementById('dropName').textContent=f.name;
+    document.getElementById('dropEmpty').style.display='none';
+    document.getElementById('dropPrev').style.display='block';
+    enableContinue();
+  };
+  r.readAsDataURL(f);
+}
+drop.onclick=function(){ file.click(); };
+drop.onkeydown=function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();file.click();} };
+file.onchange=function(e){ loadFile(e.target.files[0]); };
+['dragenter','dragover'].forEach(function(ev){ drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.add('dragover');}); });
+['dragleave','drop'].forEach(function(ev){ drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove('dragover');}); });
+drop.addEventListener('drop',function(e){ loadFile(e.dataTransfer.files&&e.dataTransfer.files[0]); });
+
+/* ============ DETECTION MARKERS (view 2) ============ */
+var MARKERS=[
+  {cls:'',l:43.5,t:62,w:13,h:30,label:'Door'},
+  {cls:'win',l:24,t:37,w:10,h:15,label:'Window'},
+  {cls:'win',l:40,t:37,w:17,h:16,label:'Window'},
+  {cls:'win',l:67,t:37,w:10,h:15,label:'Window'}
+];
+function placeMarkers(){
+  var wrap=document.getElementById('stageImg2');
+  MARKERS.forEach(function(m,i){
+    var el=document.createElement('div');
+    el.className='marker '+m.cls;
+    el.style.left=m.l+'%'; el.style.top=m.t+'%'; el.style.width=m.w+'%'; el.style.height=m.h+'%';
+    el.innerHTML='<b>'+m.label+'</b>';
+    wrap.appendChild(el);
+    setTimeout(function(){ el.classList.add('show'); }, 250+i*160);
+  });
+}
+
+/* ============ GENERATE (view 3 -> 4) ============ */
+function generate(){
+  showView(2);
+  var steps=document.querySelectorAll('#lsteps .lstep');
+  steps.forEach(function(s){ s.className='lstep'; });
+  var bar=document.getElementById('bar'), pct=document.getElementById('pctxt');
+  var i=0, p=0;
+  function run(){
+    if(i>0) steps[i-1].className='lstep ok';
+    if(i<steps.length){ steps[i].className='lstep run'; }
+    var target=Math.round(((i+1)/steps.length)*100);
+    var t=setInterval(function(){
+      p++; bar.style.width=p+'%'; pct.textContent=p+'%';
+      if(p>=target){ clearInterval(t); i++;
+        if(i<=steps.length){ setTimeout(run,250); }
+        if(i>steps.length){ finish(); }
+      }
+    },14);
+  }
+  run();
+}
+function finish(){
+  document.querySelectorAll('#lsteps .lstep').forEach(function(s){ s.className='lstep ok'; });
+  simDone=true;
+  buildCatalogs();
+  setTimeout(function(){ showView(3); renderResult(); }, 350);
+}
+
+/* download side-by-side comparison as PNG */
+function sized(svg,w,h){ return svg.replace('<svg ', '<svg width="'+w+'" height="'+h+'" '); }
+function loadImg(svg){
+  return new Promise(function(res,rej){
+    var im=new Image();
+    im.onload=function(){ res(im); };
+    im.onerror=function(e){ rej(e); };
+    // data URI is more reliably rasterizable than a blob URL across renderers
+    im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+  });
+}
+function triggerDownload(href,name){
+  var a=document.createElement('a');
+  a.href=href; a.download=name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+// build a single side-by-side SVG so we can rasterize in one pass (and reuse as fallback)
+function comparisonSVG(){
+  var W=560, H=509, GAP=20, PAD=20, TITLE=44;
+  var cw=PAD*2+W*2+GAP, ch=PAD*2+TITLE+H+26, top=PAD+TITLE;
+  var before=sized(houseSVG(S.base,ORIG_DOOR,ORIG_WIN),W,H);
+  var after =sized(houseSVG(S.base,S.door,S.win),W,H);
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+cw+'" height="'+ch+'" viewBox="0 0 '+cw+' '+ch+'">'
+    +'<rect width="'+cw+'" height="'+ch+'" fill="#ffffff"/>'
+    +'<text x="'+PAD+'" y="'+(PAD+22)+'" font-family="Open Sans, Arial" font-size="22" font-weight="700" fill="#16263f">Hartmann Windows &amp; Doors — Before / After</text>'
+    +'<g transform="translate('+PAD+','+top+')">'+before+'</g>'
+    +'<g transform="translate('+(PAD+W+GAP)+','+top+')">'+after+'</g>'
+    +'<text x="'+(PAD+8)+'" y="'+(top+22)+'" font-family="Open Sans, Arial" font-size="14" font-weight="700" fill="#16263f">BEFORE</text>'
+    +'<text x="'+(PAD+W+GAP+8)+'" y="'+(top+22)+'" font-family="Open Sans, Arial" font-size="14" font-weight="700" fill="#2ea3f2">AFTER</text>'
+    +'</svg>';
+}
+function downloadImage(){
+  var svg=comparisonSVG();
+  loadImg(svg).then(function(im){
+    var c=document.createElement('canvas');
+    c.width=im.naturalWidth||1160; c.height=im.naturalHeight||599;
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    c.toBlob(function(blob){
+      if(!blob) throw new Error('toBlob returned null');
+      var url=URL.createObjectURL(blob);
+      triggerDownload(url,'hartmann-before-after.png');
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+    },'image/png');
+  }).catch(function(){
+    // PNG path unsupported in this renderer — fall back to a vector SVG download
+    triggerDownload('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg),'hartmann-before-after.svg');
+  });
+}
+
+/* reset */
+function reset(){
+  S.base='twostorey'; S.uploaded=null;
+  S.door={style:'modern',config:'sidelite',color:'#4a525c'};
+  S.win={top:'rect',grill:false,color:'#eef1f4'};
+  S.tab='doors';
+  homeChosen=false; simDone=false;
+  document.getElementById('dropEmpty').style.display='block';
+  document.getElementById('dropPrev').style.display='none';
+  file.value='';
+  document.getElementById('toProducts').disabled=true;
+  buildSamples();
+  showView(0);
+}
+
+/* init */
+buildSamples();
+showView(0);
+</script>
+</body>
+</html>
