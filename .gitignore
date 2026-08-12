@@ -1,0 +1,10 @@
+# Internal / private — never publish to the public site
+.claude/
+spike/
+invoice/
+PROJECT-GUIDE.md
+
+# OS / editor cruft
+Thumbs.db
+.DS_Store
+*.tmp
