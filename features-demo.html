@@ -193,7 +193,7 @@ var WIN_PLACEMENT=[['none','No glass'],['toplite','Top lite'],['half','Half'],['
 var SIDELITE=[['none','None'],['left','Left'],['right','Right'],['both','Both']];
 var HANDLES=['#b98b3e','#b9bcc0','#1c1c1e','#6a4a2f'];
 
-function defWin(){return{design:'casement',frame:'#ffffff',border:5,trans:80,glass:'clear',grille:'colonial',grows:2,gcols:2,gcolor:'#ffffff',sideWin:true,centreMull:true};}
+function defWin(){return{design:'casement',frame:'#ffffff',border:5,trans:80,glass:'clear',grille:'colonial',grows:2,gcols:2,gcolor:'#ffffff',sideWin:true,centreMull:true,topRect:false};}
 function defDoor(){return{design:'panel',color:'#1e5637',border:5,trans:70,place:'toplite',sidelite:'none',sideliteColor:'',sideliteGrille:false,transom:false,handle:'#b98b3e'};}
 function origWin(){return{design:'dh',frame:'#8a7a5a',border:5,trans:70,glass:'clear',grille:'colonial',grows:2,gcols:2,gcolor:'#8a7a5a'};}
 function origDoor(){return{design:'panel',color:'#7c5a38',border:5,trans:65,place:'toplite',sidelite:'none',transom:false,handle:'#b98b3e'};}
@@ -272,21 +272,32 @@ function shapePath(shape,x,y,w,h){
 }
 function winShape(o,cfg){
   if(cfg.design==='palladian')return palladianShape(o,cfg);
-  var x=o.x,y=o.y,w=o.w,h=o.h,bw=cfg.border,gx=x+bw,gy=y+bw,gw=w-2*bw,gh=h-2*bw;
+  var x=o.x,y=o.y,w=o.w,h=o.h,bw=cfg.border,s='';
+  var rectShape=(cfg.design!=='arch'&&cfg.design!=='round'&&cfg.design!=='octagon');
+  var my=y,mh=h;
+  // rectangular transom lite on top of the window (add/remove)
+  if(cfg.topRect&&rectShape){
+    var tH=Math.max(11,h*0.22);
+    s+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+tH+'" fill="'+cfg.frame+'"/>';
+    s+='<rect x="'+(x+bw)+'" y="'+(y+bw)+'" width="'+(w-2*bw)+'" height="'+(tH-2*bw)+'" fill="'+glassFill(cfg.glass,cfg.trans)+'"/>';
+    if(cfg.grille!=='none')s+='<g stroke="'+cfg.gcolor+'" stroke-width="1.6"><line x1="'+(x+w/3)+'" y1="'+(y+bw)+'" x2="'+(x+w/3)+'" y2="'+(y+tH-bw)+'"/><line x1="'+(x+2*w/3)+'" y1="'+(y+bw)+'" x2="'+(x+2*w/3)+'" y2="'+(y+tH-bw)+'"/></g>';
+    my=y+tH;mh=h-tH;
+  }
+  var gx=x+bw,gy=my+bw,gw=w-2*bw,gh=mh-2*bw;
   var shape=(cfg.design==='arch'||cfg.design==='round'||cfg.design==='octagon')?cfg.design:'rect';
-  var outer=shapePath(shape,x,y,w,h),inner=shapePath(shape,gx,gy,gw,gh),gid='gc'+o.id;
-  var s='<clipPath id="'+gid+'"><path d="'+inner+'"/></clipPath>';
+  var outer=shapePath(shape,x,my,w,mh),inner=shapePath(shape,gx,gy,gw,gh),gid='gc'+o.id;
+  s+='<clipPath id="'+gid+'"><path d="'+inner+'"/></clipPath>';
   s+='<path d="'+outer+'" fill="'+cfg.frame+'"/>';
   s+='<path d="'+inner+'" fill="'+glassFill(cfg.glass,cfg.trans)+'"/>';
   s+='<g clip-path="url(#'+gid+')">';
   s+=glassOverlay(gx,gy,gw,gh,cfg.glass);
   s+='<path d="M'+(gx+gw*0.12)+' '+gy+' L'+(gx+gw*0.32)+' '+gy+' L'+(gx+gw*0.14)+' '+(gy+gh)+' L'+(gx)+' '+(gy+gh)+' Z" fill="rgba(255,255,255,.12)"/>';
   s+='<g stroke="'+cfg.frame+'" stroke-width="'+Math.max(2,bw-1)+'">';
-  if(cfg.design==='dh')s+='<line x1="'+gx+'" y1="'+(y+h/2)+'" x2="'+(gx+gw)+'" y2="'+(y+h/2)+'"/>';
+  if(cfg.design==='dh')s+='<line x1="'+gx+'" y1="'+(my+mh/2)+'" x2="'+(gx+gw)+'" y2="'+(my+mh/2)+'"/>';
   if(cfg.design==='slider')s+='<line x1="'+(x+w/2)+'" y1="'+gy+'" x2="'+(x+w/2)+'" y2="'+(gy+gh)+'"/>';
   s+='</g>'+grille(gx,gy,gw,gh,cfg);
   s+='</g>';
-  if(cfg.design==='casement')s+='<circle cx="'+(gx+4)+'" cy="'+(y+h/2)+'" r="2.4" fill="#8a8f96"/>';
+  if(cfg.design==='casement')s+='<circle cx="'+(gx+4)+'" cy="'+(my+mh/2)+'" r="2.4" fill="#8a8f96"/>';
   return s;
 }
 /* Palladian / mulled unit: arched sunburst top over paired sashes, optional side windows, optional centre mullion */
@@ -555,6 +566,8 @@ function renderEditor(){
     if(cfg.design==='palladian'){
       s+=group('Side windows',null,'<div class="pills"><button class="pill'+(cfg.sideWin?'':' on')+'" onclick="setP(\'sideWin\',false)">Remove</button><button class="pill'+(cfg.sideWin?' on':'')+'" onclick="setP(\'sideWin\',true)">Add</button></div>');
       s+=group('Centre divider',null,'<div class="pills"><button class="pill'+(cfg.centreMull?'':' on')+'" onclick="setP(\'centreMull\',false)">Remove</button><button class="pill'+(cfg.centreMull?' on':'')+'" onclick="setP(\'centreMull\',true)">Keep</button></div>');
+    } else if(cfg.design!=='arch'&&cfg.design!=='round'&&cfg.design!=='octagon'){
+      s+=group('Rectangle on top (transom)',null,'<div class="pills"><button class="pill'+(cfg.topRect?'':' on')+'" onclick="setP(\'topRect\',false)">Remove</button><button class="pill'+(cfg.topRect?' on':'')+'" onclick="setP(\'topRect\',true)">Add</button></div>');
     }
     s+=group('Frame / border colour',null,swrow(FRAME_COLORS,cfg.frame,'setWFrame'));
     s+=group('Border width',cfg.border+'px','<input type="range" min="2" max="12" value="'+cfg.border+'" oninput="setP(\'border\',+this.value)">');
